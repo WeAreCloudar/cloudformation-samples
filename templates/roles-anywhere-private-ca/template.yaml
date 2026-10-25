@@ -1,0 +1,41 @@
+Metadata:
+  cfn-lint:
+    config:
+      ignore_checks:
+        - I4010
+
+Resources:
+  # CA with its private key
+  CertificateAuthority:
+    Type: AWS::ACMPCA::CertificateAuthority
+    Properties:
+      Type: ROOT
+      KeyAlgorithm: RSA_2048
+      SigningAlgorithm: SHA256WITHRSA
+      Subject: {CommonName: a-ca, Organization: an-org}
+      UsageMode: SHORT_LIVED_CERTIFICATE
+  
+  # Create a Certifcate from the root CSR
+  CertificateAuthorityCertificate:
+    Type: AWS::ACMPCA::Certificate
+    Properties:
+      CertificateAuthorityArn: !Ref CertificateAuthority
+      CertificateSigningRequest: !GetAtt CertificateAuthority.CertificateSigningRequest
+      SigningAlgorithm: SHA256WITHRSA
+      # Template includes:
+      #  - Basic constraints Critical, CA:TRUE
+      #  - Key usage Critical, digital signature, keyCertSign, CRL sign
+      TemplateArn: arn:aws:acm-pca:::template/RootCACertificate/V1
+      Validity: {Value: 1, Type: YEARS}
+  
+  # Install the Certifciate
+  CACertificateActivation:
+    Type: AWS::ACMPCA::CertificateAuthorityActivation
+    Properties:
+      CertificateAuthorityArn: !Ref CertificateAuthority
+      Certificate: !GetAtt CertificateAuthorityCertificate.Certificate
+      Status: ACTIVE
+
+Outputs:
+  CaArn:
+    Value: !Ref CertificateAuthority
